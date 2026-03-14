@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Design system Pausa — modo claro, blanco y negro -->
+    <color name="background">#FFFFFF</color>
+    <color name="surface">#F5F5F5</color>
+    <color name="text_primary">#0A0A0A</color>
+    <color name="text_secondary">#666666</color>
+    <color name="stroke">#D0D0D0</color>
+    <color name="black_accent">#000000</color>
+</resources>

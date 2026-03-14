@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fuentes precargadas — vacío hasta que se agreguen los TTF de Space Grotesk -->
+<resources>
+    <array name="preloaded_fonts" translatable="false">
+    </array>
+</resources>

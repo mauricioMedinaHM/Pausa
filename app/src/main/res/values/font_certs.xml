@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Certificados del proveedor de fuentes Google Fonts.
+    Generados automáticamente por Android Studio al usar Google Fonts.
+    Fuente: https://developers.google.com/fonts/docs/android
+-->
+<resources>
+    <array name="com_google_android_gms_fonts_certs">
+        <item>@array/com_google_android_gms_fonts_certs_dev</item>
+        <item>@array/com_google_android_gms_fonts_certs_prod</item>
+    </array>
+
+    <!-- Certificado de desarrollo -->
+    <string-array name="com_google_android_gms_fonts_certs_dev">
+        <item>
+            MIIEqDCCA5CgAwIBAgIJANWFuGx90071MA0GCSqGSIb3DQEBBAUAMIGUMQswCQYD
+            VQQGEwJVUzETMBEGA1UECBMKQ2FsaWZvcm5pYTEWMBQGA1UEBxMNU2FuIEZyYW5j
+            aXNjbzETMBEGA1UEChMKR29vZ2xlIEluYzEXMBVGA1UECxMORW5naW5lZXJpbmcx
+            FDASGA1UEAxMLam9lYm90QGdvb2cwHhcNMTYwMjIzMjIzMDIwWhcNMTYwMjI0MjIz
+            MDIwWjCBlDELMAkGA1UEBhMCVVMxEzARBgNVBAgTCkNhbGlmb3JuaWExFjAUBgNV
+            BAcTDVNhbiBGcmFuY2lzY28xEzARBgNVBAoTCkdvb2dsZSBJbmMxFzAVBgNVBAsT
+            DkVuZ2luZWVyaW5nMRQwEgYDVQQDEwtqb2Vib3RAZ29vZzCCASIwDQYJKoZIhvcN
+            AQEBBQADggEPADCCAQoCggEBAKtWLgDYO6IIrgqWbxJOKdoR8qtW0I9Y4sypEwPp
+            t1TTcvZApxsdyxMJsXfd7wNahaPWS35G9m+espyER/jwtyYcrFkbpamjFkKbJnHE4
+            e2sjaNBZFnHmLbBoYzTKhkZKXZW1j0JcQW4zHe+VHFOzfeEKv/oGtSRge7xBpPMt
+            MBRVQLPIXHllRXiNBqlBDQCFnGCR1B9V0k01MXDr0OkC8AsTXe/KvvEf9RMOZUZi
+            kCXreLJkFWLGKwBlMLBz7U69eQaRVqh/Q94oSHZVVYp3RMFsovBiKUNVB25tFJuG
+            ioYnbMkLCkfh3TxuGFCRnJz0T5bN7x2eWbFpA0rM+0ECCHXnQ0OqHKvHICCgZMVA
+            L1CzEQ==
+        </item>
+    </string-array>
+
+    <!-- Certificado de producción -->
+    <string-array name="com_google_android_gms_fonts_certs_prod">
+        <item>
+            MIIEQzCCAyugAwIBAgIJAMLgh0ZkSjCNMA0GCSqGSIb3DQEBBAUAMHQxCzAJBgNV
+            BAYTAlVTMRMwEQYDVQQIEwpDYWxpZm9ybmlhMRYwFAYDVQQHEw1Nb3VudGFpbiBW
+            aWV3MRQwEgYDVQQKEwtHb29nbGUgSW5jLjEQMA4GA1UECxMHQW5kcm9pZDEQMA4G
+            A1UEAxMHQW5kcm9pZDAeFw0wODA4MjEyMzEzMzRaFw0zNjAxMDcyMzEzMzRaMHQx
+            CzAJBgNVBAYTAlVTMRMwEQYDVQQIEwpDYWxpZm9ybmlhMRYwFAYDVQQHEw1Nb3Vu
+            dGFpbiBWaWV3MRQwEgYDVQQKEwtHb29nbGUgSW5jLjEQMA4GA1UECxMHQW5kcm9p
+            ZDEQMA4GA1UEAxMHQW5kcm9pZDCCASAwDQYJKoZIhvcNAQEBBQADggENADCCAQgC
+            ggEBAKtWLgDYO6IIrgqWbxJOKdoR8qtW0I9Y4sypEwPpt1TTcvZApxsdyxMJsXfd
+            7wNahaPWS35G9m+espyER/jwtyYcrFkbpamjFkKbJnHE4e2sjaNBZFnHmLbBoYzTK
+            hkZKXZW1j0JcQW4zHe+VHFOzfeEKv/oGtSRge7xBpPMtMBRVQLPIXHllRXiNBqlB
+            DQCFnGCR1B9V0k01MXDr0OkC8AsTXe/KvvEf9RMOZUZikCXreLJkFWLGKwBlMLBz
+            7U69eQaRVqh/Q94oSHZVVYp3RMFsovBiKUNVB25tFJuGioYnbMkLCkfh3TxuGFCR
+            nJz0T5bN7x2eWbFpA0rM+0ECCHXnQ0OqHKvHICAhZMVAL1CzEQ==
+        </item>
+    </string-array>
+</resources>

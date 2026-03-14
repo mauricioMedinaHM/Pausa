@@ -1,0 +1,25 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(./gradlew assembleDebug 2>&1)",
+      "Bash(adb devices:*)",
+      "Bash(/Users/mauricio/Library/Android/sdk/platform-tools/adb devices:*)",
+      "Bash(~/Library/Android/sdk/emulator/emulator -list-avds 2>&1)",
+      "Bash(~/Library/Android/sdk/platform-tools/adb wait-for-device:*)",
+      "Bash(./gradlew installDebug 2>&1 && ~/Library/Android/sdk/platform-tools/adb shell am start -n com.pausa.app/.MainActivity)",
+      "Bash(~/Library/Android/sdk/platform-tools/adb logcat:*)",
+      "Bash(./gradlew installDebug 2>&1 | tail -15 && ~/Library/Android/sdk/platform-tools/adb shell am start -n com.pausa.app/.MainActivity)",
+      "Bash(./gradlew installDebug 2>&1 | tail -8 && ~/Library/Android/sdk/platform-tools/adb shell am start -n com.pausa.app/.MainActivity)",
+      "Bash(~/Library/Android/sdk/platform-tools/adb shell:*)",
+      "Bash(sleep 2 && ~/Library/Android/sdk/platform-tools/adb shell input tap 270 171 && sleep 1 && ~/Library/Android/sdk/platform-tools/adb exec-out screencap -p > /tmp/pausa3.png)",
+      "Bash(~/Library/Android/sdk/platform-tools/adb devices:*)",
+      "Bash(./gradlew clean:*)",
+      "Bash(~/Library/Android/sdk/platform-tools/adb uninstall:*)",
+      "Bash(~/Library/Android/sdk/platform-tools/adb install:*)",
+      "Bash(~/Library/Android/sdk/platform-tools/adb exec-out:*)",
+      "Bash(gh auth:*)",
+      "Bash(which git:*)",
+      "Bash(ssh -T git@github.com 2>&1)"
+    ]
+  }
+}

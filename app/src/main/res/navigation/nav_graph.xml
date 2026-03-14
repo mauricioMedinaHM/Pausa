@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<navigation
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/nav_graph"
+    app:startDestination="@id/appSelectorFragment">
+
+    <!-- Pantalla 1: Selección de app -->
+    <fragment
+        android:id="@+id/appSelectorFragment"
+        android:name="com.pausa.app.ui.appselector.AppSelectorFragment"
+        android:label="Pausa"
+        tools:layout="@layout/fragment_app_selector">
+
+        <action
+            android:id="@+id/action_appSelector_to_timeSelector"
+            app:destination="@id/timeSelectorFragment"
+            app:enterAnim="@anim/slide_in_right"
+            app:exitAnim="@anim/slide_out_left"
+            app:popEnterAnim="@anim/slide_in_left"
+            app:popExitAnim="@anim/slide_out_right" />
+    </fragment>
+
+    <!-- Pantalla 2: Selección de tiempo -->
+    <fragment
+        android:id="@+id/timeSelectorFragment"
+        android:name="com.pausa.app.ui.timeselector.TimeSelectorFragment"
+        android:label="Tiempo de bloqueo"
+        tools:layout="@layout/fragment_time_selector">
+
+        <argument
+            android:name="packageName"
+            app:argType="string" />
+        <argument
+            android:name="appName"
+            app:argType="string" />
+
+        <action
+            android:id="@+id/action_timeSelector_to_activeLock"
+            app:destination="@id/activeLockFragment"
+            app:enterAnim="@anim/slide_in_right"
+            app:exitAnim="@anim/slide_out_left"
+            app:popEnterAnim="@anim/slide_in_left"
+            app:popExitAnim="@anim/slide_out_right" />
+    </fragment>
+
+    <!-- Pantalla 3: Bloqueo activo -->
+    <fragment
+        android:id="@+id/activeLockFragment"
+        android:name="com.pausa.app.ui.activelock.ActiveLockFragment"
+        android:label="Bloqueada"
+        tools:layout="@layout/fragment_active_lock">
+
+        <argument
+            android:name="packageName"
+            app:argType="string" />
+        <argument
+            android:name="appName"
+            app:argType="string" />
+        <argument
+            android:name="durationMillis"
+            app:argType="long" />
+    </fragment>
+
+</navigation>

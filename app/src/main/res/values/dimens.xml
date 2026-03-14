@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Grosor del borde en las cards de tiempo -->
+    <dimen name="card_stroke_width">1dp</dimen>
+</resources>

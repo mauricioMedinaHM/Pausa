@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pausa</string>
+    <string name="accessibility_service_label">Pausa — Bloqueador de apps</string>
+    <string name="accessibility_service_description">Pausa detecta cuándo abrís una app bloqueada y muestra la pantalla de pausa.</string>
+</resources>
