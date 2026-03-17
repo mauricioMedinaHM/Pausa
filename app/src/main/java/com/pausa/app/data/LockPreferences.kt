@@ -5,9 +5,9 @@ import android.content.SharedPreferences
 import org.json.JSONObject
 
 /**
- * Wrapper de SharedPreferences para persistir el estado del bloqueo activo.
- * El estado se guarda como JSON con la siguiente estructura:
- * { packageName, pin, startTimeMs, durationMs, emergencyUsesLeft, emergencyUsesResetDate }
+ * Wrapper de SharedPreferences para persistir el estado de todos los bloqueos activos.
+ * Los estados se guardan como JSON keyed por packageName:
+ * { "com.pkg": { pin, startTimeMs, durationMs, emergencyUsesLeft, emergencyUsesResetDate } }
  */
 class LockPreferences(context: Context) {
 
@@ -16,11 +16,11 @@ class LockPreferences(context: Context) {
 
     companion object {
         private const val PREFS_NAME = "pausa_lock_prefs"
-        private const val KEY_LOCK_STATE = "lock_state"
+        private const val KEY_LOCK_STATES = "lock_states_v2"
         private const val KEY_SESSION_UNLOCKED = "session_unlocked"
     }
 
-    /** Guarda el estado completo del bloqueo */
+    /** Guarda o actualiza el estado de bloqueo para un package */
     fun saveLockState(
         packageName: String,
         pin: String,
@@ -29,24 +29,25 @@ class LockPreferences(context: Context) {
         emergencyUsesLeft: Int,
         emergencyUsesResetDate: String
     ) {
-        val json = JSONObject().apply {
-            put("packageName", packageName)
+        val all = loadAllStatesJson()
+        all.put(packageName, JSONObject().apply {
             put("pin", pin)
             put("startTimeMs", startTimeMs)
             put("durationMs", durationMs)
             put("emergencyUsesLeft", emergencyUsesLeft)
             put("emergencyUsesResetDate", emergencyUsesResetDate)
-        }
-        prefs.edit().putString(KEY_LOCK_STATE, json.toString()).apply()
+        })
+        prefs.edit().putString(KEY_LOCK_STATES, all.toString()).apply()
     }
 
-    /** Lee el estado guardado del bloqueo; retorna null si no hay ninguno */
-    fun loadLockState(): LockState? {
-        val json = prefs.getString(KEY_LOCK_STATE, null) ?: return null
+    /** Lee el estado de un package específico; retorna null si no existe */
+    fun loadLockState(packageName: String): LockState? {
+        val all = loadAllStatesJson()
+        if (!all.has(packageName)) return null
         return try {
-            val obj = JSONObject(json)
+            val obj = all.getJSONObject(packageName)
             LockState(
-                packageName = obj.getString("packageName"),
+                packageName = packageName,
                 pin = obj.getString("pin"),
                 startTimeMs = obj.getLong("startTimeMs"),
                 durationMs = obj.getLong("durationMs"),
@@ -58,18 +59,30 @@ class LockPreferences(context: Context) {
         }
     }
 
-    /** Borra el estado al terminar el bloqueo o al desbloqueo de emergencia */
-    fun clearLockState() {
-        prefs.edit().remove(KEY_LOCK_STATE).apply()
+    /** Retorna todos los estados de bloqueo guardados */
+    fun loadAllLockStates(): List<LockState> {
+        val all = loadAllStatesJson()
+        val result = mutableListOf<LockState>()
+        val keys = all.keys()
+        while (keys.hasNext()) {
+            val pkg = keys.next()
+            loadLockState(pkg)?.let { result.add(it) }
+        }
+        return result
+    }
+
+    /** Borra el estado de un package específico */
+    fun clearLockState(packageName: String) {
+        val all = loadAllStatesJson()
+        all.remove(packageName)
+        prefs.edit().putString(KEY_LOCK_STATES, all.toString()).apply()
     }
 
     /**
      * Retorna true si el package tiene un bloqueo activo (timer corriendo).
-     * Usado por AppBlockerService para decidir si interceptar el lanzamiento.
      */
     fun isPackageLocked(packageName: String): Boolean {
-        val state = loadLockState() ?: return false
-        if (state.packageName != packageName) return false
+        val state = loadLockState(packageName) ?: return false
         val elapsed = System.currentTimeMillis() - state.startTimeMs
         return elapsed < state.durationMs
     }
@@ -88,9 +101,14 @@ class LockPreferences(context: Context) {
         return packageName in set
     }
 
-    /** Limpia todos los desbloqueos de sesión (llamar al limpiar el lock) */
+    /** Limpia todos los desbloqueos de sesión */
     fun clearSessionUnlocked() {
         prefs.edit().remove(KEY_SESSION_UNLOCKED).apply()
+    }
+
+    private fun loadAllStatesJson(): JSONObject {
+        val json = prefs.getString(KEY_LOCK_STATES, null) ?: return JSONObject()
+        return try { JSONObject(json) } catch (e: Exception) { JSONObject() }
     }
 
     data class LockState(

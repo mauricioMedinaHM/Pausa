@@ -14,14 +14,11 @@ import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import com.pausa.app.R
+import com.pausa.app.data.LockPreferences
 import com.pausa.app.databinding.ActivityLockScreenBinding
 
 /**
  * Dibuja la pantalla de bloqueo sobre cualquier app usando WindowManager.
- *
- * @param context         Contexto del AccessibilityService.
- * @param onGoHome        Llamado cuando el usuario toca "Volver" — el servicio
- *                        ejecuta performGlobalAction(GLOBAL_ACTION_HOME).
  */
 class LockOverlayManager(
     private val context: Context,
@@ -31,7 +28,6 @@ class LockOverlayManager(
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private var binding: ActivityLockScreenBinding? = null
 
-    // Handler para el countdown en vivo
     private val handler = Handler(Looper.getMainLooper())
     private var unlockTimeMs = 0L
     private val tickRunnable = object : Runnable {
@@ -45,7 +41,6 @@ class LockOverlayManager(
             if (remaining > 0) {
                 handler.postDelayed(this, 1_000)
             } else {
-                // Tiempo expirado — cerrar overlay automáticamente
                 Log.d(TAG, "⏰ Tiempo expirado, cerrando overlay")
                 dismiss()
             }
@@ -86,10 +81,8 @@ class LockOverlayManager(
             windowManager.addView(binding!!.root, params)
             Log.d(TAG, "✅ Overlay añadido al WindowManager")
 
-            // Arrancar countdown sincronizado con unlock_time real de SharedPreferences
             handler.post(tickRunnable)
 
-            // Foco + teclado
             handler.postDelayed({
                 binding?.etPin?.requestFocus()
                 val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
@@ -119,7 +112,6 @@ class LockOverlayManager(
     private fun setupUI(blockedPackage: String) {
         val b = binding ?: return
 
-        // Nombre e ícono
         try {
             val appInfo = context.packageManager.getApplicationInfo(blockedPackage, 0)
             b.tvAppBloqueada.text =
@@ -130,22 +122,24 @@ class LockOverlayManager(
             b.ivAppIcon.setImageResource(R.drawable.ic_lock)
         }
 
-        // Botón volver — cierra el overlay y va al inicio, Instagram sigue bloqueada
         b.btnCerrar.setOnClickListener {
             dismiss()
             onGoHome()
         }
 
-        // Botón desbloquear con PIN
         b.btnDesbloquear.setOnClickListener {
             val pinIngresado = b.etPin.text?.toString()?.trim() ?: ""
             val prefs = context.getSharedPreferences(
                 AppBlockerService.PREFS_BLOCKER, Context.MODE_PRIVATE
             )
-            val savedPin = prefs.getString(AppBlockerService.KEY_LOCK_PIN, null)
+            val lockedApps = AppBlockerService.getLockedApps(prefs)
+            val savedPin = if (lockedApps.has(blockedPackage)) {
+                lockedApps.getJSONObject(blockedPackage).getString("pin")
+            } else null
 
             if (savedPin != null && pinIngresado == savedPin) {
-                prefs.edit().putBoolean(AppBlockerService.KEY_LOCKED, false).apply()
+                AppBlockerService.removeLockedApp(prefs, blockedPackage)
+                LockPreferences(context).clearLockState(blockedPackage)
                 dismiss()
             } else {
                 Toast.makeText(context, "PIN incorrecto", Toast.LENGTH_SHORT).show()

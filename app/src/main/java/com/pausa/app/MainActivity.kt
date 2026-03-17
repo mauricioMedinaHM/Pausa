@@ -38,14 +38,13 @@ class MainActivity : AppCompatActivity() {
      * Remover en producción; el bloqueo real lo inicia ActiveLockViewModel.
      */
     private fun activarBloqueoTest() {
-        getSharedPreferences(AppBlockerService.PREFS_BLOCKER, MODE_PRIVATE)
-            .edit()
-            .putBoolean(AppBlockerService.KEY_LOCKED, true)
-            .putLong(AppBlockerService.KEY_UNLOCK_TIME, System.currentTimeMillis() + 15 * 60 * 1000L)
-            .putString(AppBlockerService.KEY_LOCKED_PKG, "com.instagram.android")
-            .putString(AppBlockerService.KEY_LOCK_PIN, "1234")
-            .apply()
-
+        val prefs = getSharedPreferences(AppBlockerService.PREFS_BLOCKER, MODE_PRIVATE)
+        AppBlockerService.setLockedApp(
+            prefs,
+            "com.instagram.android",
+            System.currentTimeMillis() + 15 * 60 * 1000L,
+            "1234"
+        )
         Toast.makeText(this, "Bloqueo activado — PIN: 1234. Abrí Instagram.", Toast.LENGTH_LONG).show()
     }
 

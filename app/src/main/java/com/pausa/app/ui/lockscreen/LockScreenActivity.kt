@@ -4,7 +4,6 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.WindowManager
 import android.widget.Toast
-import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import com.pausa.app.R
 import com.pausa.app.data.LockPreferences
@@ -15,8 +14,8 @@ import com.pausa.app.service.AppBlockerService
  * Pantalla de bloqueo que aparece sobre la app interceptada.
  * Muestra el tiempo restante y permite ingresar el PIN para desbloquear la sesión.
  *
- * Recibe EXTRA_PACKAGE_NAME y EXTRA_REMAINING_MS vía intent desde AppBlockerService.
- * El PIN se valida contra LockPreferences (guardado por ActiveLockViewModel).
+ * Los gestos del sistema (swipe home, recientes) están habilitados intencionalmente
+ * para que el usuario pueda salir fácilmente y seguir usando el teléfono.
  */
 class LockScreenActivity : AppCompatActivity() {
 
@@ -32,7 +31,6 @@ class LockScreenActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // CRITICAL: window flags MUST be set before setContentView
         @Suppress("DEPRECATION")
         window.addFlags(
             WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
@@ -49,7 +47,7 @@ class LockScreenActivity : AppCompatActivity() {
 
         configurarUI()
         configurarBotonDesbloquear()
-        bloquearBotonAtras()
+        // Los gestos del sistema están habilitados — el usuario puede salir con swipe
     }
 
     private fun configurarUI() {
@@ -71,16 +69,14 @@ class LockScreenActivity : AppCompatActivity() {
             binding.ivAppIcon.setImageResource(R.drawable.ic_lock)
         }
 
-        // Prefer remaining_ms from intent (set by AppBlockerService, always fresh)
         val remainingMs = intent.getLongExtra(EXTRA_REMAINING_MS, -1L)
         if (remainingMs >= 0) {
             val min = remainingMs / 60_000
             val seg = (remainingMs % 60_000) / 1_000
             binding.tvTiempoRestante.text = "Tiempo restante: %02d:%02d".format(min, seg)
         } else {
-            // Fallback: calculate from LockPreferences if intent extra not present
-            val estado = lockPreferences.loadLockState()
-            if (estado != null && estado.packageName == blockedPackage) {
+            val estado = lockPreferences.loadLockState(blockedPackage)
+            if (estado != null) {
                 val restanteMs = (estado.durationMs - (System.currentTimeMillis() - estado.startTimeMs))
                     .coerceAtLeast(0L)
                 val min = restanteMs / 60_000
@@ -97,23 +93,27 @@ class LockScreenActivity : AppCompatActivity() {
             val pinIngresado = binding.etPin.text?.toString()?.trim() ?: ""
 
             val blockerPrefs = getSharedPreferences(AppBlockerService.PREFS_BLOCKER, MODE_PRIVATE)
-            val isLocked    = blockerPrefs.getBoolean(AppBlockerService.KEY_LOCKED, false)
-            val blockerPin  = blockerPrefs.getString(AppBlockerService.KEY_LOCK_PIN, null)
+            val lockedApps = AppBlockerService.getLockedApps(blockerPrefs)
+            val blockerPin = if (lockedApps.has(blockedPackage)) {
+                lockedApps.getJSONObject(blockedPackage).getString("pin")
+            } else null
 
-            // Also check LockPreferences (used by the real UI flow via ActiveLockViewModel)
-            val estado = lockPreferences.loadLockState()
+            val estado = lockPreferences.loadLockState(blockedPackage)
 
             val pinCorrecto = when {
-                blockerPin != null -> pinIngresado == blockerPin          // test mode or bridged
-                estado != null     -> pinIngresado == estado.pin          // real flow only
+                blockerPin != null -> pinIngresado == blockerPin
+                estado != null     -> pinIngresado == estado.pin
                 else               -> false
             }
 
+            val isLocked = lockedApps.has(blockedPackage) || estado != null
+
             when {
-                !isLocked && estado == null -> finish()   // no active lock, let through
+                !isLocked -> finish()
 
                 pinCorrecto -> {
-                    blockerPrefs.edit().putBoolean(AppBlockerService.KEY_LOCKED, false).apply()
+                    AppBlockerService.removeLockedApp(blockerPrefs, blockedPackage)
+                    lockPreferences.clearLockState(blockedPackage)
                     lockPreferences.addToSessionUnlocked(blockedPackage)
                     finish()
                 }
@@ -124,14 +124,5 @@ class LockScreenActivity : AppCompatActivity() {
                 }
             }
         }
-    }
-
-    /** Impide saltar la pantalla de bloqueo con el botón atrás */
-    private fun bloquearBotonAtras() {
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                // No hacer nada — la app está bloqueada
-            }
-        })
     }
 }

@@ -6,26 +6,49 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.provider.Settings
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import androidx.core.app.NotificationCompat
 import com.pausa.app.MainActivity
 import com.pausa.app.R
+import org.json.JSONObject
 
 class AppBlockerService : AccessibilityService() {
 
     companion object {
         const val PREFS_BLOCKER   = "blocker"
-        const val KEY_LOCKED      = "ig_locked"
-        const val KEY_UNLOCK_TIME = "unlock_time"
-        const val KEY_LOCKED_PKG  = "locked_pkg"
-        const val KEY_LOCK_PIN    = "lock_pin"
+        // JSON map: { "com.pkg": { "unlockTime": Long, "pin": "XXXX" } }
+        const val KEY_LOCKED_APPS = "locked_apps_json"
 
         private const val TAG = "PAUSA_DEBUG"
         private const val CHANNEL_ID = "pausa_blocker_channel"
         private const val NOTIFICATION_ID = 1001
         private const val DETECT_COOLDOWN_MS = 2_000L
+
+        /** Lee el mapa de apps bloqueadas desde SharedPreferences */
+        fun getLockedApps(prefs: SharedPreferences): JSONObject {
+            val json = prefs.getString(KEY_LOCKED_APPS, null) ?: return JSONObject()
+            return try { JSONObject(json) } catch (e: Exception) { JSONObject() }
+        }
+
+        /** Agrega o actualiza una app bloqueada */
+        fun setLockedApp(prefs: SharedPreferences, pkg: String, unlockTime: Long, pin: String) {
+            val all = getLockedApps(prefs)
+            all.put(pkg, JSONObject().apply {
+                put("unlockTime", unlockTime)
+                put("pin", pin)
+            })
+            prefs.edit().putString(KEY_LOCKED_APPS, all.toString()).apply()
+        }
+
+        /** Elimina una app del mapa de bloqueadas */
+        fun removeLockedApp(prefs: SharedPreferences, pkg: String) {
+            val all = getLockedApps(prefs)
+            all.remove(pkg)
+            prefs.edit().putString(KEY_LOCKED_APPS, all.toString()).apply()
+        }
     }
 
     private lateinit var overlay: LockOverlayManager
@@ -34,7 +57,6 @@ class AppBlockerService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         overlay = LockOverlayManager(this) {
-            // "Volver": cierra overlay y manda al usuario a la pantalla de inicio
             performGlobalAction(GLOBAL_ACTION_HOME)
         }
         crearCanalNotificacion()
@@ -50,45 +72,40 @@ class AppBlockerService : AccessibilityService() {
 
         Log.d(TAG, "📱 Ventana detectada: $pkg")
 
-        val prefs      = getSharedPreferences(PREFS_BLOCKER, Context.MODE_PRIVATE)
-        val isLocked   = prefs.getBoolean(KEY_LOCKED, false)
-        val unlockTime = prefs.getLong(KEY_UNLOCK_TIME, 0L)
-        val lockedPkg  = prefs.getString(KEY_LOCKED_PKG, "") ?: ""
-        val now        = System.currentTimeMillis()
+        val prefs = getSharedPreferences(PREFS_BLOCKER, Context.MODE_PRIVATE)
+        val lockedApps = getLockedApps(prefs)
+        val now = System.currentTimeMillis()
 
-        Log.d(TAG, "🔒 isLocked=$isLocked | lockedPkg=$lockedPkg | remaining=${unlockTime - now}ms")
+        if (!lockedApps.has(pkg)) return
 
-        if (isLocked && now >= unlockTime) {
-            Log.d(TAG, "⏰ Bloqueo expirado, limpiando")
-            prefs.edit().putBoolean(KEY_LOCKED, false).putLong(KEY_UNLOCK_TIME, 0L).apply()
+        val appEntry = try { lockedApps.getJSONObject(pkg) } catch (e: Exception) { return }
+        val unlockTime = appEntry.getLong("unlockTime")
+
+        Log.d(TAG, "🔒 lockedPkg=$pkg | remaining=${unlockTime - now}ms")
+
+        if (now >= unlockTime) {
+            Log.d(TAG, "⏰ Bloqueo expirado, limpiando $pkg")
+            removeLockedApp(prefs, pkg)
             overlay.dismiss()
             return
         }
 
-        val packageMatches = lockedPkg.isNotEmpty() && pkg == lockedPkg
-        Log.d(TAG, "📦 packageMatches=$packageMatches")
-
-        if (isLocked && now < unlockTime && packageMatches) {
-            if (now - lastDetectMs < DETECT_COOLDOWN_MS) {
-                Log.d(TAG, "⏳ Cooldown activo, ignorando")
-                return
-            }
-            lastDetectMs = now
-
-            val canDraw = Settings.canDrawOverlays(this)
-            Log.d(TAG, "🖼️ canDrawOverlays=$canDraw | overlay.isShowing=${overlay.isShowing}")
-
-            if (!canDraw) {
-                Log.e(TAG, "❌ Sin permiso SYSTEM_ALERT_WINDOW — no se puede mostrar overlay")
-                return
-            }
-
-            Log.d(TAG, "🚀 Mostrando overlay sobre $pkg")
-            // Pasar unlockTime absoluto (no remainingMs) para que el countdown
-            // siempre esté sincronizado con el reloj real, incluso si el overlay
-            // se muestra tarde o se re-abre
-            overlay.show(pkg, unlockTime)
+        if (now - lastDetectMs < DETECT_COOLDOWN_MS) {
+            Log.d(TAG, "⏳ Cooldown activo, ignorando")
+            return
         }
+        lastDetectMs = now
+
+        val canDraw = Settings.canDrawOverlays(this)
+        Log.d(TAG, "🖼️ canDrawOverlays=$canDraw | overlay.isShowing=${overlay.isShowing}")
+
+        if (!canDraw) {
+            Log.e(TAG, "❌ Sin permiso SYSTEM_ALERT_WINDOW — no se puede mostrar overlay")
+            return
+        }
+
+        Log.d(TAG, "🚀 Mostrando overlay sobre $pkg")
+        overlay.show(pkg, unlockTime)
     }
 
     override fun onInterrupt() {}

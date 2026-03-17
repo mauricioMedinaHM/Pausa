@@ -21,8 +21,41 @@
         android:textSize="28sp"
         android:textColor="@color/text_primary"
         android:paddingTop="32dp"
-        android:paddingBottom="24dp"
+        android:paddingBottom="20dp"
         android:lineSpacingMultiplier="1.1" />
+
+    <!-- Sección: apps bloqueadas ahora (visible solo cuando hay bloqueos activos) -->
+    <LinearLayout
+        android:id="@+id/sectionAppsLocked"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="BLOQUEADAS AHORA"
+            android:fontFamily="sans-serif"
+            android:textSize="11sp"
+            android:textColor="@color/text_secondary"
+            android:letterSpacing="0.1"
+            android:layout_marginBottom="2dp" />
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rvLockedApps"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:nestedScrollingEnabled="false" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/stroke"
+            android:layout_marginTop="10dp"
+            android:layout_marginBottom="16dp" />
+
+    </LinearLayout>
 
     <!-- Lista de apps instaladas -->
     <androidx.recyclerview.widget.RecyclerView

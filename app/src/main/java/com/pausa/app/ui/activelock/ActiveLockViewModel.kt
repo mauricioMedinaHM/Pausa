@@ -15,8 +15,7 @@ import java.time.LocalDate
 
 /**
  * ViewModel para el bloqueo activo.
- * Sobrevive rotaciones de pantalla gracias al scope de ViewModel.
- * El PIN se genera una sola vez y el countdown corre en una coroutine.
+ * Soporta múltiples bloqueos simultáneos — cada instancia maneja un package.
  */
 class ActiveLockViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -35,29 +34,47 @@ class ActiveLockViewModel(application: Application) : AndroidViewModel(applicati
     val emergencyUsesLeft: LiveData<Int> = _emergencyUsesLeft
 
     private var countdownJob: Job? = null
+    private var currentPackageName: String = ""
+    var totalDurationMs: Long = 0L
+        private set
 
     // Bandera para evitar re-inicialización al rotar la pantalla
     private var yaInicializado = false
 
     /**
-     * Inicia el bloqueo por primera vez:
-     * - Genera el PIN
-     * - Calcula los usos de emergencia disponibles
-     * - Guarda el estado en SharedPreferences
-     * - Arranca el countdown
+     * Inicia el bloqueo o reanuda uno existente para el package.
+     * Si ya existe un bloqueo activo guardado, lo retoma sin generar nuevo PIN.
+     * Si no existe (o expiró), genera uno nuevo.
      */
     fun iniciarBloqueo(packageName: String, durationMs: Long) {
         if (yaInicializado) return
         yaInicializado = true
+        currentPackageName = packageName
 
+        // ¿Existe ya un bloqueo activo para este package?
+        val estadoExistente = lockPreferences.loadLockState(packageName)
+        val ahora = System.currentTimeMillis()
+        if (estadoExistente != null) {
+            val restante = estadoExistente.durationMs - (ahora - estadoExistente.startTimeMs)
+            if (restante > 0) {
+                // Reanudar bloqueo existente
+                totalDurationMs = estadoExistente.durationMs
+                _pin.value = estadoExistente.pin
+                _emergencyUsesLeft.value = estadoExistente.emergencyUsesLeft
+                iniciarCountdown(estadoExistente.startTimeMs, estadoExistente.durationMs)
+                return
+            }
+        }
+
+        // Iniciar bloqueo nuevo
+        totalDurationMs = durationMs
         val pin = (1000..9999).random().toString()
         _pin.value = pin
 
         val hoy = LocalDate.now().toString()
-        val usosEmergencia = calcularUsosEmergencia(hoy)
+        val usosEmergencia = calcularUsosEmergencia(packageName, hoy)
         _emergencyUsesLeft.value = usosEmergencia
 
-        val ahora = System.currentTimeMillis()
         lockPreferences.saveLockState(
             packageName = packageName,
             pin = pin,
@@ -67,54 +84,42 @@ class ActiveLockViewModel(application: Application) : AndroidViewModel(applicati
             emergencyUsesResetDate = hoy
         )
 
-        // Write to "blocker" prefs so AppBlockerService can intercept the app
-        getApplication<Application>()
+        val blockerPrefs = getApplication<Application>()
             .getSharedPreferences(AppBlockerService.PREFS_BLOCKER, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(AppBlockerService.KEY_LOCKED, true)
-            .putLong(AppBlockerService.KEY_UNLOCK_TIME, ahora + durationMs)
-            .putString(AppBlockerService.KEY_LOCKED_PKG, packageName)
-            .putString(AppBlockerService.KEY_LOCK_PIN, pin)   // needed for LockScreen validation
-            .apply()
+        AppBlockerService.setLockedApp(blockerPrefs, packageName, ahora + durationMs, pin)
 
         iniciarCountdown(ahora, durationMs)
     }
 
     /**
-     * Descuenta 1 uso de emergencia, cancela el timer y limpia el estado.
-     * Llamar cuando el usuario confirma el desbloqueo de emergencia.
+     * Descuenta 1 uso de emergencia y persiste el nuevo conteo.
+     * El bloqueo permanece activo — la app sigue bloqueada hasta que el usuario
+     * ingrese el PIN en el overlay. NO limpia el estado del bloqueo.
      */
-    fun usarDesbloqueoEmergencia(packageName: String, durationMs: Long) {
-        countdownJob?.cancel()
+    fun usarDesbloqueoEmergencia(packageName: String) {
         val nuevosUsos = maxOf(0, (_emergencyUsesLeft.value ?: 0) - 1)
         _emergencyUsesLeft.value = nuevosUsos
 
-        // Actualizamos los usos restantes en prefs antes de limpiar
+        val estado = lockPreferences.loadLockState(packageName) ?: return
         lockPreferences.saveLockState(
             packageName = packageName,
-            pin = _pin.value ?: "",
-            startTimeMs = System.currentTimeMillis(),
-            durationMs = durationMs,
+            pin = estado.pin,
+            startTimeMs = estado.startTimeMs,
+            durationMs = estado.durationMs,
             emergencyUsesLeft = nuevosUsos,
             emergencyUsesResetDate = LocalDate.now().toString()
         )
-        lockPreferences.clearLockState()
+        // El bloqueo en blocker prefs se mantiene intacto — el overlay seguirá apareciendo
     }
 
-    /** Borra el estado al terminar el bloqueo de forma normal */
+    /** Borra solo el estado de este package al terminar el bloqueo de forma normal */
     fun limpiarBloqueo() {
-        lockPreferences.clearLockState()
-        getApplication<Application>()
+        lockPreferences.clearLockState(currentPackageName)
+        val blockerPrefs = getApplication<Application>()
             .getSharedPreferences(AppBlockerService.PREFS_BLOCKER, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(AppBlockerService.KEY_LOCKED, false)
-            .apply()
+        AppBlockerService.removeLockedApp(blockerPrefs, currentPackageName)
     }
 
-    /**
-     * Lanza la coroutine del countdown.
-     * Emite el tiempo restante cada segundo.
-     */
     private fun iniciarCountdown(startTimeMs: Long, durationMs: Long) {
         countdownJob?.cancel()
         countdownJob = viewModelScope.launch {
@@ -132,14 +137,10 @@ class ActiveLockViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    /**
-     * Calcula los usos de emergencia disponibles para hoy.
-     * Si es un día nuevo (fecha != fecha guardada), resetea a 2.
-     */
-    private fun calcularUsosEmergencia(hoy: String): Int {
-        val estado = lockPreferences.loadLockState()
+    private fun calcularUsosEmergencia(packageName: String, hoy: String): Int {
+        val estado = lockPreferences.loadLockState(packageName)
         return if (estado == null || estado.emergencyUsesResetDate != hoy) {
-            2 // Máximo 2 usos por día calendario
+            2
         } else {
             estado.emergencyUsesLeft
         }

@@ -9,79 +9,118 @@
     android:gravity="center_horizontal"
     android:paddingStart="32dp"
     android:paddingEnd="32dp"
-    android:paddingTop="48dp"
-    android:paddingBottom="48dp">
+    android:paddingTop="40dp"
+    android:paddingBottom="32dp">
 
-    <!-- Título: "[appName] bloqueada" -->
-    <TextView
-        android:id="@+id/tvTituloBloqueo"
-        android:layout_width="match_parent"
+    <!-- ═══ CABECERA: ícono + nombre de la app ═══ -->
+    <LinearLayout
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:fontFamily="sans-serif"
-        android:textStyle="bold"
-        android:textSize="24sp"
-        android:textColor="@color/text_primary"
-        android:gravity="center"
-        android:layout_marginBottom="48dp" />
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:layout_marginBottom="48dp">
 
-    <!-- ═══════════════════════════════════════
+        <com.google.android.material.imageview.ShapeableImageView
+            android:id="@+id/ivAppIcon"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:scaleType="centerCrop"
+            android:layout_marginEnd="12dp"
+            app:shapeAppearance="@style/ShapeAppearance.Material3.Corner.Full" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvTituloBloqueo"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif"
+                android:textStyle="bold"
+                android:textSize="18sp"
+                android:textColor="@color/text_primary" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="está bloqueada"
+                android:fontFamily="sans-serif"
+                android:textSize="13sp"
+                android:textColor="@color/text_secondary" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- ═══════════════════════════════════════════════
          ESTADO A — Timer activo
-         ═══════════════════════════════════════ -->
+         ═══════════════════════════════════════════════ -->
 
-    <!-- Ícono de candado centrado (Estado A) -->
-    <ImageView
-        android:id="@+id/ivCandado"
-        android:layout_width="100dp"
-        android:layout_height="100dp"
-        android:src="@drawable/ic_lock"
-        android:contentDescription="Candado"
-        android:layout_marginBottom="32dp" />
-
-    <!-- Overlay: ProgressBar circular + Countdown superpuestos -->
+    <!-- Timer: barra circular + ícono + MM:SS todo en una unidad visual -->
     <FrameLayout
         android:id="@+id/layoutCountdown"
-        android:layout_width="200dp"
-        android:layout_height="200dp"
+        android:layout_width="240dp"
+        android:layout_height="240dp"
         android:layout_marginBottom="40dp">
 
-        <!-- Barra de progreso circular: va de 100 → 0 a medida que pasa el tiempo -->
         <com.google.android.material.progressindicator.CircularProgressIndicator
             android:id="@+id/progressCuentaRegresiva"
-            android:layout_width="200dp"
-            android:layout_height="200dp"
+            android:layout_width="240dp"
+            android:layout_height="240dp"
             android:layout_gravity="center"
             android:progress="100"
             android:max="100"
             app:indicatorColor="@color/black_accent"
             app:trackColor="@color/stroke"
-            app:trackThickness="8dp"
+            app:trackThickness="10dp"
             app:indicatorDirectionCircular="clockwise" />
 
-        <!-- Countdown MM:SS centrado sobre la barra -->
-        <TextView
-            android:id="@+id/tvCountdown"
+        <!-- Contenido centrado dentro del círculo -->
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
-            android:fontFamily="sans-serif"
-            android:textStyle="bold"
-            android:textSize="44sp"
-            android:textColor="@color/text_primary"
-            android:text="00:00" />
+            android:orientation="vertical"
+            android:gravity="center">
+
+            <ImageView
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:src="@drawable/ic_lock"
+                android:alpha="0.3"
+                android:layout_marginBottom="6dp" />
+
+            <TextView
+                android:id="@+id/tvCountdown"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif"
+                android:textStyle="bold"
+                android:textSize="52sp"
+                android:textColor="@color/text_primary"
+                android:text="--:--"
+                android:includeFontPadding="false" />
+
+        </LinearLayout>
     </FrameLayout>
 
-    <!-- Botón de texto discreto: desbloqueo de emergencia -->
+    <!-- Botón de desbloqueo de emergencia -->
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnEmergencia"
-        style="@style/Widget.MaterialComponents.Button.TextButton"
+        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
         android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        android:layout_height="44dp"
         android:text="Solicitar desbloqueo de emergencia"
         android:fontFamily="sans-serif"
         android:textSize="13sp"
         android:textColor="@color/text_secondary"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
         android:visibility="gone"
-        app:backgroundTint="@android:color/transparent" />
+        app:strokeColor="@color/stroke"
+        app:strokeWidth="1dp"
+        app:cornerRadius="22dp"
+        app:backgroundTint="@color/background" />
 
     <!-- Separador flexible -->
     <View
@@ -89,11 +128,10 @@
         android:layout_height="0dp"
         android:layout_weight="1" />
 
-    <!-- ═══════════════════════════════════════
+    <!-- ═══════════════════════════════════════════════
          ESTADO B — PIN revelado (inicialmente GONE)
-         ═══════════════════════════════════════ -->
+         ═══════════════════════════════════════════════ -->
 
-    <!-- Card contenedora del PIN -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/cardPin"
         android:layout_width="match_parent"
@@ -101,7 +139,7 @@
         android:layout_marginBottom="24dp"
         android:visibility="gone"
         app:cardBackgroundColor="@color/background"
-        app:cardCornerRadius="12dp"
+        app:cardCornerRadius="16dp"
         app:cardElevation="0dp"
         app:strokeColor="@color/black_accent"
         app:strokeWidth="2dp">
@@ -111,8 +149,8 @@
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:gravity="center"
-            android:paddingTop="28dp"
-            android:paddingBottom="28dp"
+            android:paddingTop="32dp"
+            android:paddingBottom="32dp"
             android:paddingStart="24dp"
             android:paddingEnd="24dp">
 
@@ -121,23 +159,22 @@
                 android:layout_height="wrap_content"
                 android:text="Tu PIN de desbloqueo"
                 android:fontFamily="sans-serif"
-                android:textSize="13sp"
+                android:textSize="12sp"
                 android:textColor="@color/text_secondary"
                 android:layout_marginBottom="16dp" />
 
-            <!-- PIN en formato "X · X · X · X" -->
             <TextView
                 android:id="@+id/tvPin"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif"
                 android:textStyle="bold"
-                android:textSize="48sp"
+                android:textSize="52sp"
                 android:textColor="@color/text_primary"
-                android:letterSpacing="0.1"
-                android:layout_marginBottom="12dp" />
+                android:letterSpacing="0.08"
+                android:includeFontPadding="false"
+                android:layout_marginBottom="16dp" />
 
-            <!-- Subtexto gris -->
             <TextView
                 android:id="@+id/tvSubtextoPin"
                 android:layout_width="wrap_content"
@@ -150,7 +187,6 @@
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
-    <!-- Botón "Listo" — aparece junto con el PIN, inicialmente GONE -->
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnListo"
         android:layout_width="match_parent"

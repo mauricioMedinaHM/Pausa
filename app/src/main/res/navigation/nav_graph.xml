@@ -20,6 +20,15 @@
             app:exitAnim="@anim/slide_out_left"
             app:popEnterAnim="@anim/slide_in_left"
             app:popExitAnim="@anim/slide_out_right" />
+
+        <!-- Acceso directo a bloqueo activo (para apps ya bloqueadas) -->
+        <action
+            android:id="@+id/action_appSelector_to_activeLock"
+            app:destination="@id/activeLockFragment"
+            app:enterAnim="@anim/slide_in_right"
+            app:exitAnim="@anim/slide_out_left"
+            app:popEnterAnim="@anim/slide_in_left"
+            app:popExitAnim="@anim/slide_out_right" />
     </fragment>
 
     <!-- Pantalla 2: Selección de tiempo -->

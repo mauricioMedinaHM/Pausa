@@ -7,24 +7,26 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
+import com.pausa.app.data.LockPreferences
 import com.pausa.app.model.AppInfo
+import com.pausa.app.model.LockedAppInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-/**
- * ViewModel para la pantalla de selección de app.
- * Carga la lista de apps instaladas en un hilo de IO.
- */
 class AppSelectorViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _displayedApps = MutableLiveData<List<AppInfo>>()
     val displayedApps: LiveData<List<AppInfo>> = _displayedApps
 
+    private val _lockedApps = MutableLiveData<List<LockedAppInfo>>()
+    val lockedApps: LiveData<List<LockedAppInfo>> = _lockedApps
+
+    private val lockPreferences = LockPreferences(application)
+
     companion object {
-        // Apps prioritarias: se muestran primero si están instaladas
         private val PRIORITY_PACKAGES = listOf(
             "com.instagram.android",
-            "com.zhiliaoapp.musically" // TikTok
+            "com.zhiliaoapp.musically"
         )
     }
 
@@ -32,15 +34,39 @@ class AppSelectorViewModel(application: Application) : AndroidViewModel(applicat
         cargarApps()
     }
 
-    /**
-     * Carga las apps instaladas con launcher en segundo plano.
-     * Pone Instagram y TikTok primero (si están) y el resto en orden alfabético.
-     */
+    fun refreshLockedApps() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val pm = getApplication<Application>().packageManager
+            val ahora = System.currentTimeMillis()
+
+            val locked = lockPreferences.loadAllLockStates()
+                .filter { state ->
+                    val elapsed = ahora - state.startTimeMs
+                    elapsed < state.durationMs
+                }
+                .mapNotNull { state ->
+                    try {
+                        val appInfo = pm.getApplicationInfo(state.packageName, 0)
+                        LockedAppInfo(
+                            packageName = state.packageName,
+                            appName = pm.getApplicationLabel(appInfo).toString(),
+                            icon = pm.getApplicationIcon(state.packageName),
+                            startTimeMs = state.startTimeMs,
+                            durationMs = state.durationMs
+                        )
+                    } catch (e: Exception) {
+                        null
+                    }
+                }
+
+            _lockedApps.postValue(locked)
+        }
+    }
+
     private fun cargarApps() {
         viewModelScope.launch(Dispatchers.IO) {
             val pm = getApplication<Application>().packageManager
 
-            // Obtener todos los packages que tienen una actividad de launcher
             val intent = Intent(Intent.ACTION_MAIN).apply {
                 addCategory(Intent.CATEGORY_LAUNCHER)
             }
@@ -48,7 +74,6 @@ class AppSelectorViewModel(application: Application) : AndroidViewModel(applicat
                 .map { it.activityInfo.packageName }
                 .toSet()
 
-            // Mapear a AppInfo filtrando solo apps con launcher
             val todasLasApps = pm.getInstalledApplications(PackageManager.GET_META_DATA)
                 .filter { it.packageName in packageNamesConLauncher }
                 .filter { it.packageName != getApplication<Application>().packageName }
@@ -64,11 +89,9 @@ class AppSelectorViewModel(application: Application) : AndroidViewModel(applicat
                     }
                 }
 
-            // Apps prioritarias primero (solo si están instaladas)
             val prioritarias = PRIORITY_PACKAGES
                 .mapNotNull { pkg -> todasLasApps.find { it.packageName == pkg } }
 
-            // Resto en orden alfabético, excluyendo las prioritarias
             val resto = todasLasApps
                 .filter { it.packageName !in PRIORITY_PACKAGES }
                 .sortedBy { it.appName.lowercase() }

@@ -2,6 +2,7 @@ package com.pausa.app.ui.activelock
 
 import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -15,13 +16,17 @@ import androidx.fragment.app.viewModels
 import androidx.navigation.NavOptions
 import androidx.navigation.fragment.findNavController
 import com.pausa.app.R
+import com.pausa.app.data.LockPreferences
 import com.pausa.app.databinding.FragmentActiveLockBinding
 import java.util.Locale
 
 /**
  * Pantalla 3 — Bloqueo activo.
- * Estado A (timer activo): candado, countdown, botón de emergencia.
- * Estado B (timer terminado): revelación animada del PIN de desbloqueo.
+ * Estado A: timer corriendo + botón de emergencia.
+ * Estado B: timer expirado, se revela el PIN de desbloqueo.
+ *
+ * También se usa cuando el usuario toca una app ya bloqueada desde el inicio:
+ * el ViewModel detecta el bloqueo existente y lo reanuda automáticamente.
  */
 class ActiveLockFragment : Fragment() {
 
@@ -45,15 +50,21 @@ class ActiveLockFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        configurarTitulo()
+        configurarCabecera()
         configurarObservadores()
-        // El ViewModel ignora llamadas posteriores a la primera (flag yaInicializado)
         viewModel.iniciarBloqueo(packageName, durationMillis)
         configurarBotones()
     }
 
-    private fun configurarTitulo() {
-        binding.tvTituloBloqueo.text = "$appName bloqueada"
+    private fun configurarCabecera() {
+        binding.tvTituloBloqueo.text = appName
+
+        try {
+            val icon = requireContext().packageManager.getApplicationIcon(packageName)
+            binding.ivAppIcon.setImageDrawable(icon)
+        } catch (e: PackageManager.NameNotFoundException) {
+            binding.ivAppIcon.setImageResource(R.drawable.ic_lock)
+        }
     }
 
     private fun configurarObservadores() {
@@ -65,7 +76,6 @@ class ActiveLockFragment : Fragment() {
             if (terminado) transicionarAEstadoB()
         }
         viewModel.pin.observe(viewLifecycleOwner) { pin ->
-            // Formato visual: "X · X · X · X"
             binding.tvPin.text = pin.toCharArray().joinToString(" · ")
             binding.tvSubtextoPin.text = "Ingresá este PIN para abrir $appName"
         }
@@ -84,47 +94,40 @@ class ActiveLockFragment : Fragment() {
     }
 
     private fun actualizarProgressBar(msRestantes: Long) {
-        val progreso = if (durationMillis > 0) {
-            ((msRestantes.toFloat() / durationMillis.toFloat()) * 100).toInt().coerceIn(0, 100)
+        val total = viewModel.totalDurationMs
+        val progreso = if (total > 0) {
+            ((msRestantes.toFloat() / total.toFloat()) * 100).toInt().coerceIn(0, 100)
         } else 0
         binding.progressCuentaRegresiva.progress = progreso
     }
 
     /**
      * Transición animada Estado A → Estado B:
-     * fade out del candado/countdown, fade in + scale up del PIN.
+     * fade out del timer, fade in + scale up del PIN.
      */
     private fun transicionarAEstadoB() {
-        val fadeOutCandado =
-            ObjectAnimator.ofFloat(binding.ivCandado, View.ALPHA, 1f, 0f).setDuration(300)
-        val fadeOutCountdown =
+        val fadeOutTimer =
             ObjectAnimator.ofFloat(binding.layoutCountdown, View.ALPHA, 1f, 0f).setDuration(300)
         val fadeOutEmergencia =
             ObjectAnimator.ofFloat(binding.btnEmergencia, View.ALPHA, 1f, 0f).setDuration(300)
 
         binding.cardPin.alpha = 0f
-        binding.cardPin.scaleX = 0.8f
-        binding.cardPin.scaleY = 0.8f
+        binding.cardPin.scaleX = 0.85f
+        binding.cardPin.scaleY = 0.85f
         binding.cardPin.visibility = View.VISIBLE
 
-        val fadeInPin =
-            ObjectAnimator.ofFloat(binding.cardPin, View.ALPHA, 0f, 1f).apply {
-                duration = 400; startDelay = 300
-            }
-        val scaleXPin =
-            ObjectAnimator.ofFloat(binding.cardPin, View.SCALE_X, 0.8f, 1f).apply {
-                duration = 400; startDelay = 300
-            }
-        val scaleYPin =
-            ObjectAnimator.ofFloat(binding.cardPin, View.SCALE_Y, 0.8f, 1f).apply {
-                duration = 400; startDelay = 300
-            }
+        val fadeInPin = ObjectAnimator.ofFloat(binding.cardPin, View.ALPHA, 0f, 1f).apply {
+            duration = 400; startDelay = 300
+        }
+        val scaleXPin = ObjectAnimator.ofFloat(binding.cardPin, View.SCALE_X, 0.85f, 1f).apply {
+            duration = 400; startDelay = 300
+        }
+        val scaleYPin = ObjectAnimator.ofFloat(binding.cardPin, View.SCALE_Y, 0.85f, 1f).apply {
+            duration = 400; startDelay = 300
+        }
 
         AnimatorSet().apply {
-            playTogether(
-                fadeOutCandado, fadeOutCountdown, fadeOutEmergencia,
-                fadeInPin, scaleXPin, scaleYPin
-            )
+            playTogether(fadeOutTimer, fadeOutEmergencia, fadeInPin, scaleXPin, scaleYPin)
             start()
         }
 
@@ -141,7 +144,6 @@ class ActiveLockFragment : Fragment() {
     private fun configurarBotones() {
         binding.btnEmergencia.setOnClickListener { mostrarDialogoEmergencia() }
 
-        // "Listo" navega a inicio limpiando el backstack
         binding.btnListo.setOnClickListener {
             val navOptions = NavOptions.Builder()
                 .setPopUpTo(R.id.appSelectorFragment, inclusive = true)
@@ -150,6 +152,10 @@ class ActiveLockFragment : Fragment() {
         }
     }
 
+    /**
+     * Paso 1: el usuario ingresa el motivo de la emergencia.
+     * Solo si el motivo es válido se avanza al paso 2 (mostrar PIN).
+     */
     private fun mostrarDialogoEmergencia() {
         val usosLeft = viewModel.emergencyUsesLeft.value ?: 0
 
@@ -164,9 +170,9 @@ class ActiveLockFragment : Fragment() {
 
         val dialog = AlertDialog.Builder(requireContext())
             .setTitle("Desbloqueo de emergencia")
-            .setMessage("Te quedan $usosLeft de 2 usos hoy. ¿Cuál es el motivo?")
+            .setMessage("Te quedan $usosLeft de 2 usos hoy. Ingresá el motivo por el que necesitás acceder:")
             .setView(etMotivo)
-            .setPositiveButton("Desbloquear", null)
+            .setPositiveButton("Ver PIN de emergencia", null)
             .setNegativeButton("Cancelar", null)
             .create()
 
@@ -185,9 +191,40 @@ class ActiveLockFragment : Fragment() {
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val motivo = etMotivo.text?.toString()?.trim() ?: ""
             if (motivo.length >= 10) {
-                viewModel.usarDesbloqueoEmergencia(packageName, durationMillis)
+                viewModel.usarDesbloqueoEmergencia(packageName)
                 dialog.dismiss()
-                // TODO: FASE 2 — aquí se lanzaría la app bloqueada con Intent
+                mostrarPinEmergencia()
+            }
+        }
+    }
+
+    /**
+     * Paso 2: muestra el PIN de emergencia.
+     * La app sigue bloqueada — el usuario debe ingresar este PIN en el overlay.
+     */
+    private fun mostrarPinEmergencia() {
+        val pin = viewModel.pin.value ?: ""
+
+        AlertDialog.Builder(requireContext())
+            .setTitle("PIN de emergencia")
+            .setMessage("Su pin de desbloqueo de emergencia es el siguiente: $pin\n\nIngresá este PIN cuando la app te lo solicite. Si no lo ingresás, la app seguirá bloqueada.")
+            .setPositiveButton("Entendido") { _, _ ->
+                val navOptions = NavOptions.Builder()
+                    .setPopUpTo(R.id.appSelectorFragment, inclusive = true)
+                    .build()
+                findNavController().navigate(R.id.appSelectorFragment, null, navOptions)
+            }
+            .setCancelable(false)
+            .show()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Si el bloqueo fue cancelado externamente (PIN ingresado en el overlay),
+        // volver al inicio en lugar de seguir mostrando el timer.
+        if (packageName.isNotEmpty() && !LockPreferences(requireContext()).isPackageLocked(packageName)) {
+            val timerTerminado = viewModel.timerTerminado.value ?: false
+            if (!timerTerminado) {
                 val navOptions = NavOptions.Builder()
                     .setPopUpTo(R.id.appSelectorFragment, inclusive = true)
                     .build()
